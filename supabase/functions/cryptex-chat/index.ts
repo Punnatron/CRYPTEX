@@ -13,10 +13,12 @@ const jsonResponse = (body: unknown, status = 200) =>
   })
 
 const GROQ_MODEL = 'openai/gpt-oss-20b'
-const MAX_ROWS = 100
-const DISPLAY_ROWS = 25
-// Keep the LLM context small; full evidence remains available in the UI.
-const AI_CONTEXT_ROWS = 12
+// Supabase's default PostgREST max_rows is 1000. This covers the current
+// 250 account-balance rows and 310 blockchain-address rows without truncation.
+const MAX_ROWS = 1000
+const DISPLAY_ROWS = 50
+// Aggregated results and the complete KYC/critical-alert detail sets fit this context.
+const AI_CONTEXT_ROWS = 50
 const MAX_HISTORY_MESSAGES = 4
 const MAX_HISTORY_CHARS = 500
 
@@ -61,7 +63,8 @@ type Plan = {
   limit?: number
   approvedOnly?: boolean
   severityFilter?: string
-  aggregate?: 'kyc_status' | 'aml_severity' | 'transaction_asset_type'
+  aggregate?: 'kyc_status' | 'aml_severity' | 'aml_severity_status' | 'transaction_asset_type' | 'asset_balance'
+  additionalDetails?: 'all' | 'critical'
   note: string
   sql: string
 }
@@ -96,54 +99,79 @@ function choosePlan(message: string, role: string): PlanResult {
     return {
       tool: aggregate ? 'get_kyc_status_summary' : 'get_latest_kyc_submissions',
       view: 'v_customer_kyc_status',
-      select: 'customer_id,user_id,full_name,nationality,customer_status,kyc_id,submission_no,verification_status,submitted_at,reviewed_at,reviewer_name',
+      select: 'customer_id,user_id,full_name,email,nationality,customer_status,kyc_id,submission_no,verification_status,submitted_at,reviewed_at,reviewer_name',
       orderBy: 'submitted_at',
       limit: MAX_ROWS,
       approvedOnly,
       aggregate: aggregate ? 'kyc_status' : undefined,
-      note: 'View นี้ JOIN ข้อมูล users และ customer_profiles กับ kyc_verifications และเลือก Submission ล่าสุดของแต่ละ Customer ด้วย LEFT JOIN LATERAL',
+      additionalDetails: aggregate ? 'all' : undefined,
+      note: aggregate
+        ? 'View นี้ JOIN users, customer_profiles และ KYC submission ล่าสุดต่อ Customer; Edge Function สรุปจำนวนตาม verification_status และแนบสถานะรายลูกค้าเป็นรายละเอียด'
+        : 'View นี้ JOIN users, customer_profiles และเลือก KYC Submission ล่าสุดของแต่ละ Customer ด้วย LEFT JOIN LATERAL',
       sql,
     }
   }
-
   // Customer risk assessment summary belongs to the KYC staff workflow.
-  if (/(customer risk|risk assessment|ความเสี่ยงของลูกค้า|ประเมินความเสี่ยงลูกค้า|คะแนนความเสี่ยงลูกค้า)/i.test(message)) {
+  if (/(customer risk|risk assessment|risk[\s_-]*score|ความเสี่ยงของลูกค้า|ประเมินความเสี่ยงลูกค้า|คะแนนความเสี่ยงลูกค้า)/i.test(message)) {
     if (!['ADMIN', 'KYC_OFFICER'].includes(role)) {
       return { denied: 'คำถามนี้เกี่ยวกับ Customer Risk Assessment ซึ่งอนุญาตเฉพาะ ADMIN และ KYC_OFFICER เท่านั้น' }
     }
+    const topCountMatch = message.match(/(\d+)\s*(?:คน|ราย|customers?)/i)
+    const topRequested = /(สูงที่สุด|สูงสุด|มากที่สุด|top|highest|อันดับ)/i.test(message)
+    const requestedLimit = topCountMatch ? Number(topCountMatch[1]) : (topRequested ? 5 : MAX_ROWS)
+    const resultLimit = Math.max(1, Math.min(requestedLimit, 50))
+    const orderBy = topRequested ? 'risk_score' : 'assessed_at'
     return {
-      tool: 'get_customer_risk_summary',
+      tool: topRequested ? 'get_top_customer_risk' : 'get_customer_risk_summary',
       view: 'v_customer_risk_summary',
-      select: 'customer_id,full_name,risk_score,risk_level,assessment_reason,assessed_at',
-      orderBy: 'assessed_at',
-      limit: MAX_ROWS,
-      note: 'View สรุปผล Customer Risk Assessment ล่าสุดของแต่ละ Customer',
-      sql: `SELECT customer_id, full_name, risk_score, risk_level, assessment_reason, assessed_at\nFROM public.v_customer_risk_summary\nORDER BY assessed_at DESC NULLS LAST\nLIMIT ${MAX_ROWS};`,
+      select: 'customer_id,full_name,email,risk_score,risk_level,assessment_reason,assessed_at',
+      orderBy,
+      ascending: false,
+      limit: resultLimit,
+      note: topRequested
+        ? `View สรุปผล Customer Risk Assessment ล่าสุดต่อ Customer และเรียง risk_score จากมากไปน้อย จำกัด ${resultLimit} รายการ`
+        : 'View สรุปผล Customer Risk Assessment ล่าสุดของแต่ละ Customer',
+      sql: `SELECT customer_id, full_name, risk_score, risk_level, assessment_reason, assessed_at\nFROM public.v_customer_risk_summary\nORDER BY ${orderBy} DESC NULLS LAST\nLIMIT ${resultLimit};`,
     }
   }
-
   // AML investigation and alerts.
   if (/(\baml\b|alert|แจ้งเตือน|investigation|case\b|สืบสวน|ความผิดปกติ|ความเสี่ยง.*ธุรกรรม)/i.test(message)) {
     if (!['ADMIN', 'AML_ANALYST'].includes(role)) {
       return { denied: 'คำถามนี้เกี่ยวกับ AML Alerts และ Investigation ซึ่งอนุญาตเฉพาะ ADMIN และ AML_ANALYST เท่านั้น' }
     }
-    const aggregate = isAggregationRequest(message) && /(แยกตาม|severity|ความรุนแรง|ระดับ|จำนวน|กี่|count|group)/i.test(message)
+    const aggregateBySeverityAndStatus = isAggregationRequest(message)
+      && /(severity|ความรุนแรง)/i.test(message)
+      && /(alert.?status|status|สถานะ)/i.test(message)
+    const aggregateBySeverity = !aggregateBySeverityAndStatus
+      && isAggregationRequest(message)
+      && /(แยกตาม|severity|ความรุนแรง|ระดับ|จำนวน|กี่|count|group)/i.test(message)
+    const aggregate: Plan['aggregate'] = aggregateBySeverityAndStatus
+      ? 'aml_severity_status'
+      : aggregateBySeverity ? 'aml_severity' : undefined
     const severityMatch = message.match(/\b(CRITICAL|HIGH|MEDIUM|LOW)\b/i)
-    const severityFilter = severityMatch ? severityMatch[1].toUpperCase() : undefined
+    // Do not filter CRITICAL before calculating an all-severity summary.
+    const severityFilter = aggregate ? undefined : (severityMatch ? severityMatch[1].toUpperCase() : undefined)
+    const wantsCriticalDetails = aggregateBySeverityAndStatus
+      && /\bCRITICAL\b/i.test(message)
+      && /(รายละเอียด|detail|แสดง)/i.test(message)
     const severityWhere = severityFilter ? `\nWHERE severity = '${severityFilter}'` : ''
     return {
-      tool: aggregate ? 'summarize_aml_alerts_by_severity' : 'get_aml_investigation_dashboard',
+      tool: aggregateBySeverityAndStatus
+        ? 'summarize_aml_alerts_by_severity_and_status'
+        : aggregateBySeverity ? 'summarize_aml_alerts_by_severity' : 'get_aml_investigation_dashboard',
       view: 'v_aml_investigation_dashboard',
       select: 'alert_id,created_at,severity,alert_status,alert_description,indicator_code,indicator_name,trigger_value,risk_score_contribution,customer_id,customer_name,address,network_name,transaction_id,transaction_type,transaction_amount,transaction_asset,linked_case_count,case_numbers',
       orderBy: 'created_at',
       limit: MAX_ROWS,
       severityFilter,
-      aggregate: aggregate ? 'aml_severity' : undefined,
-      note: 'View นี้ JOIN AML Alerts, Risk Indicators, Customer, Blockchain Address, Transaction และ Case Rollup' + (severityFilter ? ` โดยกรองเฉพาะ Severity = ${severityFilter}` : ''),
+      aggregate,
+      additionalDetails: wantsCriticalDetails ? 'critical' : undefined,
+      note: aggregateBySeverityAndStatus
+        ? 'อ่าน AML Alert ทั้งหมดจาก View แล้วจัดกลุ่มตาม Severity และ Alert Status ใน Edge Function; แนบรายละเอียด CRITICAL Alerts เพิ่มเติมโดยไม่ตัด Severity อื่นออก'
+        : 'View นี้ JOIN AML Alerts, Risk Indicators, Customer, Blockchain Address, Transaction และ Case Rollup' + (severityFilter ? ` โดยกรองเฉพาะ Severity = ${severityFilter}` : ''),
       sql: `SELECT *\nFROM public.v_aml_investigation_dashboard${severityWhere}\nORDER BY created_at DESC\nLIMIT ${MAX_ROWS};`,
     }
   }
-
   // Blockchain address risk.
   if (/(blockchain address|address risk|wallet risk|ที่อยู่บล็อกเชน|ความเสี่ยงของ address|คะแนนความเสี่ยง.*address|risk score.*address)/i.test(message)) {
     if (!['ADMIN', 'AML_ANALYST'].includes(role)) {
@@ -197,15 +225,20 @@ function choosePlan(message: string, role: string): PlanResult {
     if (role !== 'ADMIN' && !customerSelf) {
       return { denied: 'ข้อมูลบัญชีและยอดสินทรัพย์อนุญาตให้ ADMIN ดูภาพรวม และ CUSTOMER ดูข้อมูลของตนเองเท่านั้น' }
     }
+    const aggregateByAsset = isAggregationRequest(message)
+      && /(แยกตาม|แต่ละ|asset|symbol|สินทรัพย์)/i.test(message)
     return {
-      tool: 'get_account_asset_balance_summary',
+      tool: aggregateByAsset ? 'get_asset_balance_totals_by_symbol' : 'get_account_asset_balance_summary',
       view: 'v_account_asset_balance_summary',
       select: 'account_id,account_number,account_type,account_status,customer_id,full_name,asset_id,symbol,asset_name,available_balance,locked_balance,total_balance,updated_at',
       orderBy: 'updated_at',
       ascending: false,
       limit: MAX_ROWS,
-      note: 'View JOIN Accounts, Customer Profiles, Users, Account Asset Balances และ Assets',
-      sql: `SELECT account_number, account_type, full_name, symbol, available_balance, locked_balance, total_balance, updated_at\nFROM public.v_account_asset_balance_summary\nORDER BY updated_at DESC\nLIMIT ${MAX_ROWS};`,
+      aggregate: aggregateByAsset ? 'asset_balance' : undefined,
+      note: aggregateByAsset
+        ? 'อ่าน Account Asset Balance ทั้งหมดจาก View แล้วรวม Available, Locked และ Total Balance ตาม Symbol ใน Edge Function โดยใช้ JWT ของผู้ใช้'
+        : 'View JOIN Accounts, Customer Profiles, Users, Account Asset Balances และ Assets',
+      sql: `SELECT account_id, account_number, account_type, full_name, symbol, available_balance, locked_balance, total_balance, updated_at\nFROM public.v_account_asset_balance_summary\nORDER BY updated_at DESC\nLIMIT ${MAX_ROWS};`,
     }
   }
 
@@ -223,12 +256,74 @@ function groupCount(rows: Record<string, unknown>[], key: string, outputKey: str
     .sort((a, b) => Number(b.count) - Number(a.count))
 }
 
+function groupCountByKeys(
+  rows: Record<string, unknown>[],
+  keys: string[],
+  countKey: string,
+) {
+  const counts = new Map<string, Record<string, unknown>>()
+  for (const row of rows) {
+    const values = keys.map(key => String(row[key] ?? 'UNKNOWN'))
+    const mapKey = values.join('::')
+    const current = counts.get(mapKey) || Object.fromEntries([
+      ...keys.map((key, index) => [key, values[index]]),
+      [countKey, 0],
+    ])
+    current[countKey] = Number(current[countKey] || 0) + 1
+    counts.set(mapKey, current)
+  }
+  return [...counts.values()].sort((a, b) => Number(b[countKey]) - Number(a[countKey]))
+}
+
 function summarizeRows(rows: Record<string, unknown>[], aggregate?: Plan['aggregate']) {
   if (aggregate === 'kyc_status') {
     return groupCount(rows, 'verification_status', 'verification_status')
   }
   if (aggregate === 'aml_severity') {
     return groupCount(rows, 'severity', 'severity')
+  }
+  if (aggregate === 'aml_severity_status') {
+    return groupCountByKeys(rows, ['severity', 'alert_status'], 'alert_count')
+  }
+  if (aggregate === 'asset_balance') {
+    const groups = new Map<string, {
+      symbol: string
+      asset_name: string
+      account_count: number
+      balance_record_count: number
+      total_available_balance: number
+      total_locked_balance: number
+      total_balance: number
+      accountIds: Set<string>
+    }>()
+    for (const row of rows) {
+      const symbol = String(row.symbol ?? 'UNKNOWN')
+      const current = groups.get(symbol) || {
+        symbol,
+        asset_name: String(row.asset_name ?? symbol),
+        account_count: 0,
+        balance_record_count: 0,
+        total_available_balance: 0,
+        total_locked_balance: 0,
+        total_balance: 0,
+        accountIds: new Set<string>(),
+      }
+      current.balance_record_count += 1
+      if (row.account_id != null) current.accountIds.add(String(row.account_id))
+      current.total_available_balance += Number(row.available_balance || 0)
+      current.total_locked_balance += Number(row.locked_balance || 0)
+      current.total_balance += Number(row.total_balance || 0)
+      groups.set(symbol, current)
+    }
+    return [...groups.values()]
+      .map(({ accountIds, ...row }) => ({
+        ...row,
+        total_available_balance: Number(row.total_available_balance.toFixed(10)),
+        total_locked_balance: Number(row.total_locked_balance.toFixed(10)),
+        total_balance: Number(row.total_balance.toFixed(10)),
+        account_count: accountIds.size,
+      }))
+      .sort((a, b) => a.symbol.localeCompare(b.symbol))
   }
   if (aggregate === 'transaction_asset_type') {
     const groups = new Map<string, {
@@ -254,7 +349,13 @@ function summarizeRows(rows: Record<string, unknown>[], aggregate?: Plan['aggreg
       current.total_amount_thb += Number(row.total_amount_thb || 0)
       groups.set(key, current)
     }
-    return [...groups.values()].sort((a, b) => b.total_amount_thb - a.total_amount_thb)
+    return [...groups.values()]
+      .map(row => ({
+        ...row,
+        total_amount: Number(row.total_amount.toFixed(10)),
+        total_amount_thb: Number(row.total_amount_thb.toFixed(2)),
+      }))
+      .sort((a, b) => b.total_amount_thb - a.total_amount_thb)
   }
   return rows
 }
@@ -281,11 +382,19 @@ async function runPlan(supabase: any, plan: Plan) {
 
   const rawRows = (data || []) as Record<string, unknown>[]
   const answerRows = summarizeRows(rawRows, plan.aggregate) as Record<string, unknown>[]
+  const detailRows = plan.additionalDetails === 'all'
+    ? rawRows
+    : plan.additionalDetails === 'critical'
+      ? rawRows.filter(row => String(row.severity || '').toUpperCase() === 'CRITICAL')
+      : []
   const evidenceRows = (plan.aggregate ? answerRows : rawRows).slice(0, DISPLAY_ROWS)
+  const evidenceDetails = detailRows.slice(0, DISPLAY_ROWS)
   const columns = evidenceRows.length ? Object.keys(evidenceRows[0]) : []
+  const detailColumns = evidenceDetails.length ? Object.keys(evidenceDetails[0]) : []
 
   return {
     answerRows: answerRows.slice(0, MAX_ROWS),
+    detailRows: detailRows.slice(0, MAX_ROWS),
     evidence: {
       tool: plan.tool,
       view: plan.view,
@@ -296,9 +405,16 @@ async function runPlan(supabase: any, plan: Plan) {
       displayedRowCount: evidenceRows.length,
       rows: evidenceRows,
       columns,
+      resultLabel: plan.aggregate ? 'ผลสรุปจากข้อมูลทั้งหมด' : 'Raw Result',
+      additionalRows: evidenceDetails,
+      additionalColumns: detailColumns,
+      additionalRowCount: detailRows.length,
+      additionalLabel: plan.additionalDetails === 'all'
+        ? 'รายละเอียดสถานะ KYC รายลูกค้า'
+        : plan.additionalDetails === 'critical' ? 'รายละเอียด CRITICAL Alerts' : null,
       aggregation: plan.aggregate || null,
       aggregationNote: plan.aggregate
-        ? 'ข้อมูลต้นทางอ่านจาก Supabase View ด้วย JWT ของผู้ใช้ จากนั้นจัดกลุ่มผลลัพธ์ใน Edge Function โดยไม่ใช้ Service Role Key'
+        ? 'อ่านข้อมูลจาก Supabase View ด้วย JWT ของผู้ใช้ แล้วจัดกลุ่ม/รวมยอดใน Edge Function โดยไม่ใช้ Service Role Key'
         : null,
     },
   }
@@ -394,27 +510,29 @@ Deno.serve(async (req) => {
       queryResult = await runPlan(supabase, planResult)
     }
 
-    const aiRows = queryResult
-      ? queryResult.answerRows.slice(0, AI_CONTEXT_ROWS).map((row) => {
-          const compact: Record<string, unknown> = {}
-          for (const [key, value] of Object.entries(row)) {
-            if (typeof value === 'string') compact[key] = value.slice(0, 240)
-            else if (Array.isArray(value)) compact[key] = value.slice(0, 8)
-            else compact[key] = value
-          }
-          return compact
-        })
-      : []
+    const compactRows = (rows: Record<string, unknown>[]) => rows.slice(0, AI_CONTEXT_ROWS).map((row) => {
+      const compact: Record<string, unknown> = {}
+      for (const [key, value] of Object.entries(row)) {
+        if (typeof value === 'string') compact[key] = value.slice(0, 240)
+        else if (Array.isArray(value)) compact[key] = value.slice(0, 8)
+        else compact[key] = value
+      }
+      return compact
+    })
+    const aiRows = queryResult ? compactRows(queryResult.answerRows) : []
+    const aiDetailRows = queryResult ? compactRows(queryResult.detailRows) : []
 
     const latestDataContext = queryResult
       ? `ผลข้อมูลจาก Supabase สำหรับคำถามล่าสุด (แหล่งข้อมูลที่อนุญาต):\n${JSON.stringify({
           view: queryResult.evidence.view,
           tool: queryResult.evidence.tool,
-          totalRows: queryResult.evidence.resultRowCount,
-          rowsIncludedForSummary: aiRows.length,
-          rowsTruncatedForSummary: queryResult.evidence.resultRowCount > aiRows.length,
-          rows: aiRows,
-        })}\nหาก rowsTruncatedForSummary เป็น true ให้ระบุว่ารายละเอียดที่ AI ใช้สรุปเป็นเพียงบางแถว ห้ามอ้างว่าได้ตรวจสอบรายละเอียดครบทุกแถว แต่จำนวน totalRows เป็นจำนวนผลลัพธ์จาก Query จริง`
+          sourceRowCount: queryResult.evidence.sourceRowCount,
+          resultRows: aiRows,
+          resultRowsTruncated: queryResult.answerRows.length > aiRows.length,
+          detailRows: aiDetailRows,
+          detailRowCount: queryResult.detailRows.length,
+          detailRowsTruncated: queryResult.detailRows.length > aiDetailRows.length,
+        })}\nใช้ resultRows เป็นผลสรุปหลัก หากมี detailRows ให้ใช้ตอบรายละเอียดประกอบด้วย หาก resultRowsTruncated หรือ detailRowsTruncated เป็น true ให้บอกอย่างชัดเจนว่ารายละเอียดที่แนบมาเป็นเพียงบางส่วน ห้ามอ้างว่าตรวจสอบรายละเอียดครบทุกแถว; sourceRowCount คือจำนวนแถวต้นทางที่อ่านได้จาก View`
       : 'คำถามนี้ไม่มีการเรียกฐานข้อมูลในรอบนี้ ห้ามอ้างว่ามีการอ่านข้อมูลจริง และห้ามสร้างตัวเลขหรือรายชื่อจากฐานข้อมูล'
 
     const userContent = `${message}\n\n${latestDataContext}`

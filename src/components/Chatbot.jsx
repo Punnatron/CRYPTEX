@@ -47,18 +47,41 @@ function formatCell(value) {
   return String(value)
 }
 
+function renderEvidenceTable(rows, columns, keyPrefix) {
+  if (!rows.length) return null
+  const visibleColumns = columns?.length ? columns : Object.keys(rows[0] || {})
+  return (
+    <div className="chat-evidence-table-wrap">
+      <table className="chat-evidence-table">
+        <thead>
+          <tr>{visibleColumns.map(column => <th key={`${keyPrefix}-${column}`}>{column}</th>)}</tr>
+        </thead>
+        <tbody>
+          {rows.map((row, rowIndex) => (
+            <tr key={`${keyPrefix}-${rowIndex}`}>
+              {visibleColumns.map(column => <td key={`${keyPrefix}-${rowIndex}-${column}`}>{formatCell(row[column])}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 function EvidencePanel({ evidence }) {
   if (!evidence) return null
   const rows = Array.isArray(evidence.rows) ? evidence.rows : []
   const columns = Array.isArray(evidence.columns) && evidence.columns.length
     ? evidence.columns
     : (rows[0] ? Object.keys(rows[0]) : [])
+  const additionalRows = Array.isArray(evidence.additionalRows) ? evidence.additionalRows : []
+  const additionalColumns = Array.isArray(evidence.additionalColumns) ? evidence.additionalColumns : []
 
   return (
     <section className="chat-evidence">
       <div className="chat-evidence-heading">
         <span className="chat-evidence-title"><Database size={14} /> Database Evidence</span>
-        <span className="chat-evidence-count">{evidence.resultRowCount ?? evidence.sourceRowCount ?? rows.length} rows</span>
+        <span className="chat-evidence-count">{evidence.sourceRowCount ?? evidence.resultRowCount ?? rows.length} source rows</span>
       </div>
       <div className="chat-evidence-source">
         <span>Tool: <strong>{evidence.tool}</strong></span>
@@ -72,25 +95,24 @@ function EvidencePanel({ evidence }) {
       </details>
 
       {rows.length > 0 ? (
-        <div className="chat-evidence-table-wrap">
-          <table className="chat-evidence-table">
-            <thead>
-              <tr>{columns.map(column => <th key={column}>{column}</th>)}</tr>
-            </thead>
-            <tbody>
-              {rows.map((row, rowIndex) => (
-                <tr key={rowIndex}>
-                  {columns.map(column => <td key={column}>{formatCell(row[column])}</td>)}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <>
+          <div className="chat-evidence-result-label">{evidence.resultLabel || 'Raw Result'} ({evidence.resultRowCount ?? rows.length} rows)</div>
+          {renderEvidenceTable(rows, columns, 'primary')}
+        </>
       ) : (
         <p className="chat-evidence-empty">ไม่พบแถวข้อมูลในขอบเขตที่บัญชีนี้มีสิทธิ์อ่าน</p>
       )}
+
+      {additionalRows.length > 0 && (
+        <>
+          <div className="chat-evidence-result-label">{evidence.additionalLabel || 'Additional Details'} ({evidence.additionalRowCount ?? additionalRows.length} rows)</div>
+          {renderEvidenceTable(additionalRows, additionalColumns, 'additional')}
+        </>
+      )}
+
       <div className="chat-evidence-footnote">
-        แสดง {evidence.displayedRowCount ?? rows.length} แถว
+        แสดงผลหลัก {evidence.displayedRowCount ?? rows.length} แถว
+        {additionalRows.length ? ` และรายละเอียด ${additionalRows.length} แถว` : ''}
         {typeof evidence.sourceRowCount === 'number' ? ` จากข้อมูลต้นทาง ${evidence.sourceRowCount} แถว` : ''}
         {evidence.aggregationNote ? ` · ${evidence.aggregationNote}` : ''}
       </div>
