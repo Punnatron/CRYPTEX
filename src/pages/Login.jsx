@@ -197,7 +197,7 @@ function Login() {
 const styles = {
   page: {
     minHeight: '100vh',
-    background: '#0b1120',
+    background: 'var(--bg)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -207,18 +207,18 @@ const styles = {
   card: {
     width: '100%',
     maxWidth: '440px',
-    background: '#151f32',
-    border: '1px solid #29374d',
+    background: 'var(--surface)',
+    border: '1px solid var(--border)',
     borderRadius: '16px',
     padding: '36px',
     boxSizing: 'border-box',
-    color: '#f8fafc'
+    color: 'var(--text)'
   },
   logo: {
     width: '44px',
     height: '44px',
     borderRadius: '12px',
-    background: '#2563eb',
+    background: 'var(--primary)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -227,7 +227,7 @@ const styles = {
     marginBottom: '22px'
   },
   eyebrow: {
-    color: '#60a5fa',
+    color: 'var(--primary)',
     fontSize: '11px',
     letterSpacing: '1.5px',
     fontWeight: 'bold'
@@ -237,13 +237,13 @@ const styles = {
     margin: '12px 0 8px'
   },
   subtitle: {
-    color: '#94a3b8',
+    color: 'var(--muted)',
     fontSize: '14px',
     lineHeight: 1.6
   },
   tabs: {
     display: 'flex',
-    background: '#0b1120',
+    background: 'var(--bg)',
     padding: '4px',
     borderRadius: '9px',
     margin: '28px 0 24px'
@@ -254,12 +254,12 @@ const styles = {
     border: 'none',
     borderRadius: '7px',
     background: 'transparent',
-    color: '#94a3b8',
+    color: 'var(--muted)',
     cursor: 'pointer',
     fontWeight: 'bold'
   },
   activeTab: {
-    background: '#2563eb',
+    background: 'var(--primary)',
     color: '#ffffff'
   },
   form: {
@@ -271,16 +271,16 @@ const styles = {
     display: 'flex',
     flexDirection: 'column',
     gap: '8px',
-    color: '#cbd5e1',
+    color: 'var(--text)',
     fontSize: '13px',
     fontWeight: 'bold'
   },
   input: {
     padding: '13px',
-    background: '#0b1120',
-    border: '1px solid #334155',
+    background: 'var(--bg)',
+    border: '1px solid var(--border)',
     borderRadius: '8px',
-    color: '#ffffff',
+    color: 'var(--text)',
     fontSize: '14px',
     outline: 'none'
   },
@@ -288,7 +288,7 @@ const styles = {
     padding: '14px',
     border: 'none',
     borderRadius: '8px',
-    background: '#2563eb',
+    background: 'var(--primary)',
     color: '#ffffff',
     fontSize: '14px',
     fontWeight: 'bold',
@@ -296,20 +296,20 @@ const styles = {
     marginTop: '5px'
   },
   error: {
-    color: '#fca5a5',
+    color: 'var(--danger-text)',
     fontSize: '13px',
     margin: 0
   },
   success: {
-    color: '#86efac',
+    color: 'var(--success-text)',
     fontSize: '13px',
     margin: 0
   },
   footer: {
     marginTop: '28px',
     paddingTop: '18px',
-    borderTop: '1px solid #29374d',
-    color: '#64748b',
+    borderTop: '1px solid var(--border)',
+    color: 'var(--muted)',
     fontSize: '11px',
     textAlign: 'center',
     lineHeight: 1.5

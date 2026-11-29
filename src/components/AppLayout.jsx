@@ -1,7 +1,8 @@
 import { Outlet, useLocation } from 'react-router-dom'
+import { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import Sidebar from './Sidebar'
-import { Blocks } from 'lucide-react'
+import { Blocks, Moon, Sun } from 'lucide-react'
 
 const PAGE_TITLES = {
   '/customer-management': 'Customer Management',
@@ -15,6 +16,14 @@ const PAGE_TITLES = {
 export default function AppLayout() {
   const { profile, role, user } = useAuth()
   const location = useLocation()
+  const [theme, setTheme] = useState(() => {
+    try { return localStorage.getItem('cryptex-theme') || 'light' } catch { return 'light' }
+  })
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme)
+    try { localStorage.setItem('cryptex-theme', theme) } catch { /* Theme still applies for this session. */ }
+  }, [theme])
 
   const pageTitle =
     PAGE_TITLES[location.pathname] || 'CRYPTEX'
@@ -39,6 +48,16 @@ export default function AppLayout() {
           </div>
 
           <div className="topbar-actions">
+            <button
+              type="button"
+              className="theme-toggle"
+              onClick={() => setTheme(current => current === 'light' ? 'dark' : 'light')}
+              aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+              title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+            >
+              {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
+              <span>{theme === 'light' ? 'Dark mode' : 'Light mode'}</span>
+            </button>
             <div className="system-status">
               <span className="status-dot" />
               System Online

@@ -210,3 +210,5 @@
   .chatbot-window { right: 8px; bottom: 8px; width: calc(100vw - 16px); height: calc(100dvh - 16px); }
   .chatbot-launcher { right: 16px; bottom: 16px; }
 }
+
+.chat-evidence-result-label { margin: 10px 0 6px; font-size: 0.78rem; font-weight: 700; color: var(--text-secondary, #9ca3af); }

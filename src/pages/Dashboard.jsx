@@ -526,13 +526,13 @@ function Dashboard() {
                 </NavLink>
               </div>
               <div className="content">
-                <p><strong>Status:</strong> <span style={{ fontWeight: 800, color: customerKyc.status === 'APPROVED' ? '#16a34a' : customerKyc.status === 'REJECTED' ? '#dc2626' : '#d97706' }}>{customerKyc.loading ? 'Loading…' : customerKyc.status}</span></p>
+                <p><strong>Status:</strong> <span style={{ fontWeight: 800, color: customerKyc.status === 'APPROVED' ? 'var(--success-text)' : customerKyc.status === 'REJECTED' ? 'var(--danger-text)' : 'var(--warning-text)' }}>{customerKyc.loading ? 'Loading…' : customerKyc.status}</span></p>
                 {customerKyc.submittedAt && <p><strong>Last submitted:</strong> {formatDateTime(customerKyc.submittedAt)}</p>}
-                {customerKyc.error && <p role="alert" style={{ color: '#dc2626' }}>{customerKyc.error}</p>}
+                {customerKyc.error && <p role="alert" style={{ color: 'var(--danger-text)' }}>{customerKyc.error}</p>}
                 {customerKyc.status === 'APPROVED' ? (
-                  <p style={{ color: '#15803d' }}>Your identity verification is approved. Your account is eligible for exchange data access, subject to the permissions assigned to your account.</p>
+                  <p style={{ color: 'var(--success-text)' }}>Your identity verification is approved. Your account is eligible for exchange data access, subject to the permissions assigned to your account.</p>
                 ) : (
-                  <p style={{ color: '#b45309' }}>Exchange account and transaction data remain restricted at the database level until your KYC application is approved. {customerKyc.status === 'REJECTED' ? 'You may correct your information and resubmit.' : customerKyc.status === 'MORE INFO REQUESTED' ? 'Please provide the additional information requested by the KYC officer.' : 'Submit your identity information to begin verification.'}</p>
+                  <p style={{ color: 'var(--warning-text)' }}>Exchange account and transaction data remain restricted at the database level until your KYC application is approved. {customerKyc.status === 'REJECTED' ? 'You may correct your information and resubmit.' : customerKyc.status === 'MORE INFO REQUESTED' ? 'Please provide the additional information requested by the KYC officer.' : 'Submit your identity information to begin verification.'}</p>
                 )}
               </div>
             </article>
@@ -843,33 +843,33 @@ function Dashboard() {
                         >
                           <stop
                             offset="0%"
-                            stopColor="#3b82f6"
+                            stopColor="var(--primary)"
                             stopOpacity={0.35}
                           />
                           <stop
                             offset="95%"
-                            stopColor="#3b82f6"
+                            stopColor="var(--primary)"
                             stopOpacity={0}
                           />
                         </linearGradient>
                       </defs>
 
                       <CartesianGrid
-                        stroke="#253249"
+                        stroke="var(--border)"
                         strokeDasharray="3 3"
                         vertical={false}
                       />
 
                       <XAxis
                         dataKey="label"
-                        stroke="#8290a5"
+                        stroke="var(--muted)"
                         tick={{ fontSize: 10 }}
                         tickLine={false}
                         axisLine={false}
                       />
 
                       <YAxis
-                        stroke="#8290a5"
+                        stroke="var(--muted)"
                         tick={{ fontSize: 11 }}
                         tickLine={false}
                         axisLine={false}
@@ -878,10 +878,10 @@ function Dashboard() {
 
                       <Tooltip
                         contentStyle={{
-                          background: '#172338',
-                          border: '1px solid #334155',
+                          background: 'var(--surface)',
+                          border: '1px solid var(--border)',
                           borderRadius: 8,
-                          color: '#f8fafc'
+                          color: 'var(--text)'
                         }}
                       />
 
@@ -889,7 +889,7 @@ function Dashboard() {
                         type="monotone"
                         dataKey="transactions"
                         name="Transactions"
-                        stroke="#3b82f6"
+                        stroke="var(--primary)"
                         strokeWidth={2.5}
                         fill="url(#transactionGradient)"
                       />
@@ -939,10 +939,10 @@ function Dashboard() {
 
                         <Tooltip
                           contentStyle={{
-                            background: '#172338',
-                            border: '1px solid #334155',
+                            background: 'var(--surface)',
+                            border: '1px solid var(--border)',
                             borderRadius: 8,
-                            color: '#f8fafc'
+                            color: 'var(--text)'
                           }}
                         />
                       </PieChart>
