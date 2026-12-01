@@ -420,6 +420,36 @@ async function runPlan(supabase: any, plan: Plan) {
   }
 }
 
+
+// Persist one message using the caller's JWT. RLS ties user_id to
+// public.cryptex_current_user_id(); no service-role key is used.
+async function saveChatLog(
+  supabase: any,
+  userId: string,
+  sessionId: string,
+  messageRole: 'USER' | 'ASSISTANT',
+  messageContent: string,
+): Promise<boolean> {
+  try {
+    const { error } = await supabase.from('chat_logs').insert({
+      user_id: userId,
+      session_id: sessionId,
+      message_role: messageRole,
+      message_content: messageContent,
+    })
+
+    if (error) {
+      console.error(`CRYPTEX chat log insert failed (${messageRole}):`, error.message)
+      return false
+    }
+
+    return true
+  } catch (error) {
+    console.error(`CRYPTEX chat log insert threw (${messageRole}):`, error)
+    return false
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
   if (req.method !== 'POST') return jsonResponse({ error: 'Method not allowed' }, 405)
@@ -486,6 +516,21 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: 'Message must contain 1-1000 characters' }, 400)
     }
 
+    // One session_id groups messages from the same open Chatbot conversation.
+    // Older clients without session_id remain compatible: a new UUID is created.
+    const suppliedSessionId = typeof body.session_id === 'string' ? body.session_id.trim() : ''
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(suppliedSessionId)
+    const sessionId = isUuid ? suppliedSessionId : crypto.randomUUID()
+
+    // user_id comes from the verified public.users profile, never from request JSON.
+    const userLogSaved = await saveChatLog(
+      supabase,
+      String(profile.user_id),
+      sessionId,
+      'USER',
+      message,
+    )
+
     const history = (Array.isArray(body.history) ? body.history : [])
       .filter((item: any) => item && ['user', 'assistant'].includes(item.role) && typeof item.content === 'string')
       .slice(-MAX_HISTORY_MESSAGES)
@@ -493,13 +538,27 @@ Deno.serve(async (req) => {
 
     const planResult = choosePlan(message, role)
     if (planResult && 'denied' in planResult) {
+      const deniedReply = planResult.denied
+      const assistantLogSaved = await saveChatLog(
+        supabase,
+        String(profile.user_id),
+        sessionId,
+        'ASSISTANT',
+        deniedReply,
+      )
+
       return jsonResponse({
-        reply: planResult.denied,
+        reply: deniedReply,
         role,
         provider: 'Groq',
         model: GROQ_MODEL,
         evidence: null,
         accessDenied: true,
+        chat_log: {
+          session_id: sessionId,
+          user_message_saved: userLogSaved,
+          assistant_message_saved: assistantLogSaved,
+        },
       })
     }
 
@@ -565,12 +624,25 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: 'AI returned an empty response' }, 502)
     }
 
+    const assistantLogSaved = await saveChatLog(
+      supabase,
+      String(profile.user_id),
+      sessionId,
+      'ASSISTANT',
+      reply,
+    )
+
     return jsonResponse({
       reply,
       role,
       provider: 'Groq',
       model: GROQ_MODEL,
       evidence: queryResult?.evidence ?? null,
+      chat_log: {
+        session_id: sessionId,
+        user_message_saved: userLogSaved,
+        assistant_message_saved: assistantLogSaved,
+      },
     })
   } catch (error) {
     console.error('CRYPTEX Chat error:', error)

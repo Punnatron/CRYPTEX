@@ -129,6 +129,10 @@ export default function Chatbot() {
     { role: 'assistant', content: INITIAL_MESSAGE },
   ])
   const bottomRef = useRef(null)
+  const chatSessionIdRef = useRef(null)
+  if (!chatSessionIdRef.current) {
+    chatSessionIdRef.current = crypto.randomUUID()
+  }
   const suggestions = ROLE_SUGGESTIONS[role] || ROLE_SUGGESTIONS.CUSTOMER
 
   useEffect(() => {
@@ -159,7 +163,11 @@ export default function Chatbot() {
     try {
       const { supabase } = await import('../lib/supabase')
       const { data, error } = await supabase.functions.invoke('cryptex-chat', {
-        body: { message: question, history: previousMessages },
+        body: {
+          message: question,
+          history: previousMessages,
+          session_id: chatSessionIdRef.current,
+        },
       })
 
       if (error) {
