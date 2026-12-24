@@ -666,3 +666,143 @@
     padding: 12px;
   }
 }
+
+
+.tr-review-toggle {
+  min-height: 27px;
+  padding: 0 10px;
+  color: var(--primary);
+  background: var(--primary-soft);
+  border: 1px solid color-mix(in srgb, var(--primary) 28%, var(--border));
+  border-radius: 7px;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.tr-review-row > td {
+  padding: 0 !important;
+  background: var(--surface-2);
+}
+
+.tr-review-form {
+  display: grid;
+  gap: 14px;
+  padding: 17px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.tr-review-form-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tr-review-form-heading strong,
+.tr-review-form-heading span {
+  display: block;
+}
+
+.tr-review-form-heading strong {
+  color: var(--text);
+  font-size: 12px;
+}
+
+.tr-review-form-heading span {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.tr-review-form-heading .tr-case-id {
+  margin: 0;
+  padding: 5px 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.tr-review-fields {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 11px;
+}
+
+.tr-review-note-field {
+  grid-column: span 2;
+}
+
+.tr-review-note-field input {
+  min-height: 39px;
+  padding: 0 10px;
+  color: var(--text);
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 11px;
+}
+
+.tr-review-note-field input:focus {
+  outline: 2px solid color-mix(in srgb, var(--primary) 35%, transparent);
+}
+
+.tr-approval-hint {
+  margin: 0;
+  padding: 9px 11px;
+  color: var(--warning-text);
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-border);
+  border-radius: 7px;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.tr-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.tr-button-danger {
+  color: var(--danger-text);
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+}
+
+.tr-button-warning {
+  color: var(--warning-text);
+  background: var(--warning-bg);
+  border-color: var(--warning-border);
+}
+
+@media (max-width: 900px) {
+  .tr-review-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 620px) {
+  .tr-review-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .tr-review-note-field {
+    grid-column: auto;
+  }
+
+  .tr-review-actions {
+    justify-content: stretch;
+  }
+
+  .tr-review-actions .tr-button {
+    flex: 1 1 100%;
+  }
+
+  .tr-review-form-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
