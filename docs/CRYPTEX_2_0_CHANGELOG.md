@@ -13,15 +13,20 @@ This log records incremental, reviewable development milestones. It distinguishe
 - Encrypted Travel Rule message envelopes and workflow event records.
 - RLS policies and least-privilege grants for the new tables.
 - Foundation design note and read-only smoke-test plan.
+- Database-enforced workflow transitions and automatic event capture for cases and linked wallet proofs.
+- Server-side approval gate requiring complete data, clear screening, classified linked wallets and verified self-hosted wallet control.
+- Staff-only React Travel Rule review queue, draft-case creation, assessment controls and reviewer actions.
+- Route-level and RLS-level access restriction to ADMIN and AML_ANALYST.
 
 ### Not yet implemented
-- React review queue and case creation interface.
-- Policy-driven required-field validation.
-- Automatic event capture and strict state-transition validation.
+- Cryptographic wallet signature verification and real provider screening.
+- Server-side encryption/decryption and real Travel Rule message transport.
 - Wallet signature verification.
 - Live sanctions/KYT provider integration or Travel Rule network transport.
 
 ### Validation status
-- Source schema and application architecture inspected.
-- Migration committed to the feature branch.
-- The SQL migration has not yet been executed against the user's Supabase project. Run it in a separate development project and pass the smoke test before considering deployment.
+- Existing CRYPTEX schema, RLS helpers, frontend routes and Chat Edge Function inspected.
+- Three additive migrations and the staff UI are committed to the feature branch.
+- The SQL migrations have not yet been executed against the user's Supabase project.
+- Run migrations and the read-only smoke test in a separate development Supabase project before considering deployment.
+- Frontend lint/build verification is pending CI.
