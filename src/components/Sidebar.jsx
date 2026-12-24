@@ -8,6 +8,7 @@ import {
   Users,
   ArrowLeftRight,
   ShieldAlert,
+  ShieldCheck,
   Blocks,
   Wallet,
   LogOut
@@ -48,6 +49,12 @@ const MENU = [
     label: 'AML Monitoring',
     path: '/aml-monitoring',
     icon: ShieldAlert,
+    roles: ['ADMIN', 'AML_ANALYST']
+  },
+  {
+    label: 'Travel Rule',
+    path: '/travel-rule',
+    icon: ShieldCheck,
     roles: ['ADMIN', 'AML_ANALYST']
   },
   {
