@@ -30,7 +30,7 @@ The existing `blockchain_addresses.ownership_type` has business meaning (`EXCHAN
 |---|---|---|
 | `travel_rule_policy_profiles` | Versioned and scoped policy configuration | Public regulatory references and configuration only |
 | `travel_rule_transfers` | One review case linked to an existing CRYPTEX transaction | Internal IDs, statuses and THB value snapshot; no raw identity payload |
-| `wallet_ownership_verifications` | Records wallet-control verification attempts | Nonce hash and optional encrypted proof; never seed phrase/private key |
+| `wallet_ownership_verifications` | Records wallet-control verification attempts | Append-only attempts; nonce hash and optional encrypted proof; never seed phrase/private key |
 | `travel_rule_messages` | Protocol-neutral message envelope | Ciphertext + SHA-256 digest + key version; encryption key remains outside the database |
 | `travel_rule_events` | Append-oriented workflow history | Status/event metadata only; no plaintext identity data |
 
@@ -75,7 +75,7 @@ The React staff page at `/travel-rule` supports draft-case creation from existin
 - Only active `ADMIN` and `AML_ANALYST` roles can read/operate the compliance records in this first milestone.
 - The actor ID on new records must match the authenticated CRYPTEX user.
 - Authenticated clients cannot delete compliance records.
-- Message and event records are not updateable by authenticated clients.
+- Message, event and wallet-proof attempt records are append-only for authenticated clients; corrections should create a new record rather than silently replace the prior evidence.
 - The application must encrypt identity payloads before storing them in `travel_rule_messages`.
 - Encryption keys belong in a server-side secret manager/KMS, never in PostgreSQL rows or the browser.
 - A signature challenge proves control of a signing key under the supported wallet/signature scheme; it does not prove legal identity or beneficial ownership by itself.
