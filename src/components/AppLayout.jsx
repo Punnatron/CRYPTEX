@@ -10,6 +10,7 @@ const PAGE_TITLES = {
   '/accounts-assets': 'Accounts & Assets',
   '/transactions': 'Transactions',
   '/aml-monitoring': 'AML Monitoring',
+  '/travel-rule': 'Travel Rule Review',
   '/blockchain-risk': 'Blockchain Risk'
 }
 
