@@ -288,3 +288,28 @@ The project was completed by two members with the following module responsibilit
 ## Academic Disclaimer
 
 CRYPTEX was developed as part of the **AIE313 Database System** course. It is intended for educational demonstration of relational database design, SQL, web application integration, role-based access, and database-driven reporting. It must not be used to make real financial, compliance, or investment decisions.
+
+---
+
+## CRYPTEX 2.0 — In Development
+
+The next development phase is being built on the `feature/travel-rule-foundation` branch. It extends the original academic prototype with a staff-facing Travel Rule review workflow while keeping the existing demo application and database design intact.
+
+**Current development scope**
+
+- Additive PostgreSQL migrations for Travel Rule cases, policy profiles, wallet custody classification, wallet verification attempts, encrypted message envelopes and workflow events.
+- Separate policy profiles for Thai CEX/VASP requirements and the ICO Portal consultation draft. The draft THB 30,000 reference threshold is scoped to `ICO_PORTAL` only and is not enforced for CEX transactions.
+- Database-enforced workflow transitions, reviewer attribution and automatic append-only event history.
+- Staff-only React review queue for creating a draft case from an existing synthetic deposit/withdrawal and recording manual assessment outcomes.
+- GitHub Actions CI for Oxlint, Vite production builds, PostgreSQL migrations, RLS isolation and workflow-transition tests.
+
+**Development status and limitations**
+
+- The Travel Rule work is on a feature branch and is not part of the deployed live application.
+- CI uses an isolated PostgreSQL fixture and synthetic test identities. The migrations have not been applied to the existing demonstration Supabase project.
+- Wallet ownership and screening values in this phase are controlled prototype/manual test inputs. No cryptographic wallet signature verification, live sanctions/KYT screening, Travel Rule network transport or real blockchain transfer is connected.
+- The prototype must not be used to make financial, legal or regulatory decisions.
+
+See [Travel Rule Design](docs/CRYPTEX_2_0_TRAVEL_RULE_DESIGN.md), [Test Plan](docs/TRAVEL_RULE_TEST_PLAN.md), and [Development Changelog](docs/CRYPTEX_2_0_CHANGELOG.md).
+
+[![CRYPTEX CI](https://github.com/Punnatron/CRYPTEX/actions/workflows/ci.yml/badge.svg?branch=feature%2Ftravel-rule-foundation)](https://github.com/Punnatron/CRYPTEX/actions/workflows/ci.yml)
