@@ -8,6 +8,7 @@ import {
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import AMLMonitoring from './pages/AMLMonitoring'
+import TravelRule from './pages/TravelRule'
 import ModulePlaceholder from './pages/ModulePlaceholder'
 import CustomerKYC from './pages/CustomerKYC'
 import CustomerManagement from './pages/CustomerManagement'
@@ -45,10 +46,7 @@ function App() {
           }
         >
           <Route element={<AppLayout />}>
-            <Route
-              path="/customer-kyc"
-              element={<CustomerKYC />}
-            />
+            <Route path="/customer-kyc" element={<CustomerKYC />} />
           </Route>
         </Route>
 
@@ -59,10 +57,7 @@ function App() {
           }
         >
           <Route element={<AppLayout />}>
-            <Route
-              path="/accounts-assets"
-              element={<ModulePlaceholder />}
-            />
+            <Route path="/accounts-assets" element={<ModulePlaceholder />} />
           </Route>
         </Route>
 
@@ -73,54 +68,34 @@ function App() {
           }
         >
           <Route element={<AppLayout />}>
-            <Route
-              path="/transactions"
-              element={<ModulePlaceholder />}
-            />
+            <Route path="/transactions" element={<ModulePlaceholder />} />
           </Route>
         </Route>
 
         {/* AML Monitoring */}
-        <Route
-          element={
-            <ProtectedRoute
-              allowedRoles={['ADMIN', 'AML_ANALYST']}
-            />
-          }
-        >
-          <Route
-            path="/aml-monitoring"
-            element={<AMLMonitoring />}
-          />
+        <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'AML_ANALYST']} />}>
+          <Route path="/aml-monitoring" element={<AMLMonitoring />} />
+        </Route>
+
+        {/* Travel Rule Compliance */}
+        <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'AML_ANALYST']} />}>
+          <Route element={<AppLayout />}>
+            <Route path="/travel-rule" element={<TravelRule />} />
+          </Route>
         </Route>
 
         {/* Blockchain Risk */}
-        <Route
-          element={
-            <ProtectedRoute
-              allowedRoles={['ADMIN', 'AML_ANALYST']}
-            />
-          }
-        >
+        <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'AML_ANALYST']} />}>
           <Route element={<AppLayout />}>
-            <Route
-              path="/blockchain-risk"
-              element={<ModulePlaceholder />}
-            />
+            <Route path="/blockchain-risk" element={<ModulePlaceholder />} />
           </Route>
         </Route>
 
         {/* Default page */}
-        <Route
-          path="/"
-          element={<Navigate to="/dashboard" replace />}
-        />
+        <Route path="/" element={<Navigate to="/dashboard" replace />} />
 
         {/* Unknown pages */}
-        <Route
-          path="*"
-          element={<Navigate to="/dashboard" replace />}
-        />
+        <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
     </BrowserRouter>
   )
