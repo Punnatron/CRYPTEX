@@ -15,6 +15,19 @@ BEGIN
 END
 $roles$;
 
+CREATE SCHEMA auth;
+GRANT USAGE ON SCHEMA auth TO authenticated;
+
+CREATE OR REPLACE FUNCTION auth.uid()
+RETURNS uuid
+LANGUAGE sql
+STABLE
+AS $function$
+  SELECT NULLIF(current_setting('request.jwt.claim.sub', true), '')::uuid;
+$function$;
+
+GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated;
+
 CREATE TABLE public.users (
   user_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   auth_user_id uuid,
@@ -46,14 +59,30 @@ CREATE OR REPLACE FUNCTION public.cryptex_has_role(p_roles text[])
 RETURNS boolean
 LANGUAGE sql
 STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog
+SET row_security = off
 AS $function$
-  SELECT false;
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.users u
+    WHERE u.auth_user_id = auth.uid()
+      AND upper(u.account_status) = 'ACTIVE'
+      AND upper(u.role) = ANY (p_roles)
+  );
 $function$;
 
 CREATE OR REPLACE FUNCTION public.cryptex_current_user_id()
 RETURNS uuid
 LANGUAGE sql
 STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog
+SET row_security = off
 AS $function$
-  SELECT NULL::uuid;
+  SELECT u.user_id
+  FROM public.users u
+  WHERE u.auth_user_id = auth.uid()
+    AND upper(u.account_status) = 'ACTIVE'
+  LIMIT 1;
 $function$;
