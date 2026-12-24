@@ -1,6 +1,6 @@
 -- ============================================================================
 -- CRYPTEX 2.0 Travel Rule Foundation — read-only smoke test
--- Run after migration 20261225000100_travel_rule_foundation.sql.
+-- Run after all three 20261225000100–00300 Travel Rule migrations.
 -- This script does not insert, update or delete application data.
 -- ============================================================================
 
@@ -68,11 +68,30 @@ BEGIN
     END IF;
   END LOOP;
 
-  IF has_table_privilege('authenticated', 'public.travel_rule_events', 'UPDATE')
+  IF has_table_privilege('authenticated', 'public.travel_rule_events', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.travel_rule_events', 'UPDATE')
      OR has_table_privilege('authenticated', 'public.travel_rule_events', 'DELETE')
      OR has_table_privilege('authenticated', 'public.travel_rule_messages', 'UPDATE')
      OR has_table_privilege('authenticated', 'public.travel_rule_messages', 'DELETE') THEN
-    RAISE EXCEPTION 'Authenticated role must not update/delete Travel Rule messages or events';
+    RAISE EXCEPTION 'Authenticated role must not insert/update/delete Travel Rule events or update/delete message envelopes';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.triggers
+    WHERE trigger_schema = 'public'
+      AND event_object_table = 'travel_rule_transfers'
+      AND trigger_name = 'trg_cryptex_travel_rule_z_approval_gate'
+  ) THEN
+    RAISE EXCEPTION 'Travel Rule approval gate trigger is missing';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.triggers
+    WHERE trigger_schema = 'public'
+      AND event_object_table = 'travel_rule_transfers'
+      AND trigger_name = 'trg_cryptex_travel_rule_capture_case_insert'
+  ) THEN
+    RAISE EXCEPTION 'Automatic Travel Rule case event trigger is missing';
   END IF;
 
   RAISE NOTICE 'CRYPTEX Travel Rule foundation smoke test passed.';
