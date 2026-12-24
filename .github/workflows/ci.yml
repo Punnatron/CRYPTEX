@@ -79,3 +79,6 @@ jobs:
 
       - name: Run read-only Travel Rule smoke test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/travel_rule_foundation_smoke.sql
+
+      - name: Test Travel Rule RLS and workflow transitions
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/travel_rule_workflow_integration.sql
