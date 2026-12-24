@@ -72,8 +72,10 @@ BEGIN
      OR has_table_privilege('authenticated', 'public.travel_rule_events', 'UPDATE')
      OR has_table_privilege('authenticated', 'public.travel_rule_events', 'DELETE')
      OR has_table_privilege('authenticated', 'public.travel_rule_messages', 'UPDATE')
-     OR has_table_privilege('authenticated', 'public.travel_rule_messages', 'DELETE') THEN
-    RAISE EXCEPTION 'Authenticated role must not insert/update/delete Travel Rule events or update/delete message envelopes';
+     OR has_table_privilege('authenticated', 'public.travel_rule_messages', 'DELETE')
+     OR has_table_privilege('authenticated', 'public.wallet_ownership_verifications', 'UPDATE')
+     OR has_table_privilege('authenticated', 'public.wallet_ownership_verifications', 'DELETE') THEN
+    RAISE EXCEPTION 'Authenticated role must not insert/update/delete Travel Rule events or update/delete message and wallet-proof records';
   END IF;
 
   IF NOT EXISTS (
