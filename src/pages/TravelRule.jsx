@@ -144,11 +144,6 @@ export default function TravelRule() {
     [accounts]
   )
 
-  const addressById = useMemo(
-    () => new Map(addresses.map(item => [item.address_id, item])),
-    [addresses]
-  )
-
   const filteredCases = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase()
     return cases.filter(item => {
@@ -245,8 +240,8 @@ export default function TravelRule() {
     setSelectedTransactionId('')
     setOriginatorAddressId('')
     setBeneficiaryAddressId('')
-    setNotice('Travel Rule review case created. Database event history was recorded automatically.')
     await loadData()
+    setNotice('Travel Rule review case created. Database event history was recorded automatically.')
     setSaving(false)
   }
 
