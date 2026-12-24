@@ -120,7 +120,7 @@ export default function TravelRule() {
       setCases([])
       setError(
         failed.error.message.includes('travel_rule_')
-          ? 'Travel Rule database migrations are not installed in this Supabase project. Apply the two migrations from supabase/migrations on a separate development project first.'
+          ? 'Travel Rule database migrations are not installed in this Supabase project. Apply all three migrations from supabase/migrations on a separate development project first.'
           : failed.error.message
       )
       setLoading(false)
@@ -199,6 +199,12 @@ export default function TravelRule() {
       return
     }
 
+    const amountThb = Number(selectedTransaction.amount_fiat_value_thb)
+    if (!Number.isFinite(amountThb) || amountThb < 0) {
+      setError('This demo transaction has no valid THB value snapshot. Do not create a policy review case until its valuation data is available.')
+      return
+    }
+
     setSaving(true)
     setError('')
     setNotice('')
@@ -221,7 +227,7 @@ export default function TravelRule() {
       beneficiary_address_id: beneficiaryAddressId || null,
       originator_wallet_type: selectedOriginAddress?.wallet_type || 'UNKNOWN',
       beneficiary_wallet_type: selectedBeneficiaryAddress?.wallet_type || 'UNKNOWN',
-      amount_thb_snapshot: Number(selectedTransaction.amount_fiat_value_thb),
+      amount_thb_snapshot: amountThb,
       policy_profile_code: policyProfileCode,
       policy_profile_version: 1,
       data_completeness_status: 'NOT_ASSESSED',
@@ -294,10 +300,6 @@ export default function TravelRule() {
       && draft.screening_status === 'CLEAR'
       && !linkedWalletUnclassified
       && (!hasSelfHostedWallet || draft.ownership_verification_status === 'VERIFIED')
-      && (
-        !hasSelfHostedWallet
-        || ['VERIFIED'].includes(draft.ownership_verification_status)
-      )
   }
 
   async function saveAssessment(item) {
