@@ -160,6 +160,35 @@ BEGIN
     event_name := 'CASE_UPDATED';
   END IF;
 
+  IF NEW.blockchain_transfer_id IS DISTINCT FROM OLD.blockchain_transfer_id THEN
+    changed_fields := array_append(changed_fields, 'blockchain_transfer_id');
+  END IF;
+  IF NEW.direction IS DISTINCT FROM OLD.direction THEN
+    changed_fields := array_append(changed_fields, 'direction');
+  END IF;
+  IF NEW.purpose IS DISTINCT FROM OLD.purpose THEN
+    changed_fields := array_append(changed_fields, 'purpose');
+  END IF;
+  IF NEW.originator_customer_id IS DISTINCT FROM OLD.originator_customer_id THEN
+    changed_fields := array_append(changed_fields, 'originator_customer_reference');
+  END IF;
+  IF NEW.beneficiary_customer_id IS DISTINCT FROM OLD.beneficiary_customer_id THEN
+    changed_fields := array_append(changed_fields, 'beneficiary_customer_reference');
+  END IF;
+  IF NEW.originator_wallet_type IS DISTINCT FROM OLD.originator_wallet_type THEN
+    changed_fields := array_append(changed_fields, 'originator_wallet_type');
+  END IF;
+  IF NEW.beneficiary_wallet_type IS DISTINCT FROM OLD.beneficiary_wallet_type THEN
+    changed_fields := array_append(changed_fields, 'beneficiary_wallet_type');
+  END IF;
+  IF NEW.originator_vasp_name IS DISTINCT FROM OLD.originator_vasp_name
+     OR NEW.originator_vasp_country_code IS DISTINCT FROM OLD.originator_vasp_country_code THEN
+    changed_fields := array_append(changed_fields, 'originator_vasp_reference');
+  END IF;
+  IF NEW.beneficiary_vasp_name IS DISTINCT FROM OLD.beneficiary_vasp_name
+     OR NEW.beneficiary_vasp_country_code IS DISTINCT FROM OLD.beneficiary_vasp_country_code THEN
+    changed_fields := array_append(changed_fields, 'beneficiary_vasp_reference');
+  END IF;
   IF NEW.data_completeness_status IS DISTINCT FROM OLD.data_completeness_status THEN
     changed_fields := array_append(changed_fields, 'data_completeness_status');
   END IF;
@@ -211,8 +240,9 @@ CREATE TRIGGER trg_cryptex_travel_rule_capture_case_update
   FOR EACH ROW
   EXECUTE FUNCTION public.cryptex_travel_rule_capture_case_event();
 
--- Capture linked wallet proof creation and status changes without writing the
--- address itself or the encrypted proof into the event metadata.
+-- Wallet verification attempts are append-only in this milestone. A later
+-- review result should be represented by a new verification record so evidence
+-- cannot be silently replaced by a browser-side UPDATE.
 CREATE OR REPLACE FUNCTION public.cryptex_travel_rule_capture_wallet_proof_event()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -227,11 +257,7 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  actor_id := COALESCE(
-    public.cryptex_current_user_id(),
-    NEW.reviewed_by_user_id,
-    NEW.created_by_user_id
-  );
+  actor_id := COALESCE(public.cryptex_current_user_id(), NEW.created_by_user_id);
 
   INSERT INTO public.travel_rule_events (
     travel_rule_transfer_id, actor_user_id, event_type,
@@ -239,8 +265,8 @@ BEGIN
   ) VALUES (
     NEW.travel_rule_transfer_id,
     actor_id,
-    CASE WHEN TG_OP = 'INSERT' THEN 'WALLET_PROOF_CREATED' ELSE 'WALLET_PROOF_UPDATED' END,
-    'Wallet ownership verification record changed.',
+    'WALLET_PROOF_CREATED',
+    'Wallet ownership verification attempt recorded.',
     jsonb_build_object(
       'verification_id', NEW.verification_id,
       'address_id', NEW.address_id,
@@ -265,16 +291,11 @@ CREATE TRIGGER trg_cryptex_travel_rule_capture_wallet_proof_insert
 
 DROP TRIGGER IF EXISTS trg_cryptex_travel_rule_capture_wallet_proof_update
   ON public.wallet_ownership_verifications;
-CREATE TRIGGER trg_cryptex_travel_rule_capture_wallet_proof_update
-  AFTER UPDATE OF verification_status, reviewed_by_user_id, review_note
-  ON public.wallet_ownership_verifications
-  FOR EACH ROW
-  WHEN (
-    OLD.verification_status IS DISTINCT FROM NEW.verification_status
-    OR OLD.reviewed_by_user_id IS DISTINCT FROM NEW.reviewed_by_user_id
-    OR OLD.review_note IS DISTINCT FROM NEW.review_note
-  )
-  EXECUTE FUNCTION public.cryptex_travel_rule_capture_wallet_proof_event();
+
+-- Keep verification attempts append-only for authenticated clients.
+DROP POLICY IF EXISTS cryptex_update_wallet_ownership_verifications
+  ON public.wallet_ownership_verifications;
+REVOKE UPDATE, DELETE ON TABLE public.wallet_ownership_verifications FROM authenticated;
 
 -- Only the SECURITY DEFINER triggers may append event records.
 DROP POLICY IF EXISTS cryptex_insert_travel_rule_events
@@ -290,7 +311,7 @@ COMMENT ON FUNCTION public.cryptex_travel_rule_validate_case_update() IS
 COMMENT ON FUNCTION public.cryptex_travel_rule_capture_case_event() IS
   'Writes database-generated Travel Rule case history after inserts and meaningful updates.';
 COMMENT ON FUNCTION public.cryptex_travel_rule_capture_wallet_proof_event() IS
-  'Writes minimal status-only events for wallet ownership proof changes linked to a Travel Rule case.';
+  'Writes a minimal event when an append-only wallet ownership verification attempt is recorded.';
 
 -- Verification: expected triggers should be present.
 SELECT
