@@ -1,16 +1,20 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Activity,
   AlertTriangle,
   ArrowDownLeft,
   ArrowUpRight,
   ClipboardCheck,
+  CheckCircle2,
+  PauseCircle,
   Plus,
   RefreshCw,
+  Save,
   Search,
   ShieldCheck,
   Wallet,
-  X
+  X,
+  XCircle
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
@@ -84,6 +88,8 @@ export default function TravelRule() {
   const [originatorAddressId, setOriginatorAddressId] = useState('')
   const [beneficiaryAddressId, setBeneficiaryAddressId] = useState('')
   const [policyProfileCode, setPolicyProfileCode] = useState('TH_SEC_VASP_TRAVEL_RULE_2027')
+  const [expandedCaseId, setExpandedCaseId] = useState(null)
+  const [assessmentDrafts, setAssessmentDrafts] = useState({})
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -242,6 +248,114 @@ export default function TravelRule() {
     setBeneficiaryAddressId('')
     await loadData()
     setNotice('Travel Rule review case created. Database event history was recorded automatically.')
+    setSaving(false)
+  }
+
+  function toggleReview(item) {
+    const caseId = item.travel_rule_transfer_id
+    if (expandedCaseId === caseId) {
+      setExpandedCaseId(null)
+      return
+    }
+
+    setExpandedCaseId(caseId)
+    setAssessmentDrafts(current => ({
+      ...current,
+      [caseId]: current[caseId] || {
+        data_completeness_status: item.data_completeness_status,
+        screening_status: item.screening_status,
+        ownership_verification_status: item.ownership_verification_status,
+        review_note: item.review_note || ''
+      }
+    }))
+  }
+
+  function updateAssessmentDraft(caseId, field, value) {
+    setAssessmentDrafts(current => ({
+      ...current,
+      [caseId]: {
+        ...current[caseId],
+        [field]: value
+      }
+    }))
+  }
+
+  function canApprove(item, draft) {
+    const hasSelfHostedWallet = [
+      item.originator_wallet_type,
+      item.beneficiary_wallet_type
+    ].includes('SELF_HOSTED')
+    const linkedWalletUnclassified = (
+      (item.originator_address_id && item.originator_wallet_type === 'UNKNOWN')
+      || (item.beneficiary_address_id && item.beneficiary_wallet_type === 'UNKNOWN')
+    )
+
+    return draft.data_completeness_status === 'COMPLETE'
+      && draft.screening_status === 'CLEAR'
+      && !linkedWalletUnclassified
+      && (!hasSelfHostedWallet || draft.ownership_verification_status === 'VERIFIED')
+      && (
+        !hasSelfHostedWallet
+        || ['VERIFIED'].includes(draft.ownership_verification_status)
+      )
+  }
+
+  async function saveAssessment(item) {
+    const caseId = item.travel_rule_transfer_id
+    const draft = assessmentDrafts[caseId]
+    if (!draft) return
+
+    setSaving(true)
+    setError('')
+    setNotice('')
+
+    const { error: updateError } = await supabase
+      .from('travel_rule_transfers')
+      .update({
+        data_completeness_status: draft.data_completeness_status,
+        screening_status: draft.screening_status,
+        ownership_verification_status: draft.ownership_verification_status,
+        review_note: draft.review_note.trim() || null
+      })
+      .eq('travel_rule_transfer_id', caseId)
+
+    if (updateError) {
+      setError(updateError.message)
+      setSaving(false)
+      return
+    }
+
+    await loadData()
+    setNotice('Assessment checks saved. Changes were added to the database event history.')
+    setSaving(false)
+  }
+
+  async function transitionCase(item, nextStatus) {
+    const caseId = item.travel_rule_transfer_id
+    const draft = assessmentDrafts[caseId] || {
+      review_note: item.review_note || ''
+    }
+
+    setSaving(true)
+    setError('')
+    setNotice('')
+
+    const { error: updateError } = await supabase
+      .from('travel_rule_transfers')
+      .update({
+        workflow_status: nextStatus,
+        review_note: draft.review_note?.trim() || item.review_note || null
+      })
+      .eq('travel_rule_transfer_id', caseId)
+
+    if (updateError) {
+      setError(updateError.message)
+      setSaving(false)
+      return
+    }
+
+    await loadData()
+    setNotice(`Case status updated to ${STATUS_LABELS[nextStatus] || nextStatus}. A database event was recorded.`)
     setSaving(false)
   }
 
@@ -462,13 +576,22 @@ export default function TravelRule() {
                   <th>Screening</th>
                   <th>Workflow</th>
                   <th>Created</th>
+                  <th>Review</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredCases.map(item => {
                   const transaction = transactionById.get(item.transaction_id)
+                  const caseId = item.travel_rule_transfer_id
+                  const draft = assessmentDrafts[caseId] || {
+                    data_completeness_status: item.data_completeness_status,
+                    screening_status: item.screening_status,
+                    ownership_verification_status: item.ownership_verification_status,
+                    review_note: item.review_note || ''
+                  }
                   return (
-                    <tr key={item.travel_rule_transfer_id}>
+                    <Fragment key={caseId}>
+                    <tr>
                       <td>
                         <strong>{transaction?.reference_code || shortAddress(item.transaction_id)}</strong>
                         <small>{transaction?.transaction_type || 'TRANSACTION'}</small>
@@ -488,7 +611,113 @@ export default function TravelRule() {
                         </span>
                       </td>
                       <td>{formatDate(item.created_at)}</td>
+                      <td>
+                        <button className="tr-review-toggle" onClick={() => toggleReview(item)}>
+                          {expandedCaseId === caseId ? 'Close' : 'Review'}
+                        </button>
+                      </td>
                     </tr>
+                    {expandedCaseId === caseId && (
+                      <tr className="tr-review-row">
+                        <td colSpan="8">
+                          <div className="tr-review-form">
+                            <div className="tr-review-form-heading">
+                              <div>
+                                <strong>Case assessment</strong>
+                                <span>Manual prototype checks — not live sanctions or KYT screening.</span>
+                              </div>
+                              <span className="tr-case-id">{shortAddress(caseId)}</span>
+                            </div>
+                            <div className="tr-review-fields">
+                              <label className="tr-field">
+                                <span>Data completeness</span>
+                                <select
+                                  value={draft.data_completeness_status}
+                                  onChange={event => updateAssessmentDraft(caseId, 'data_completeness_status', event.target.value)}
+                                >
+                                  <option value="NOT_ASSESSED">Not assessed</option>
+                                  <option value="INCOMPLETE">Incomplete</option>
+                                  <option value="COMPLETE">Complete</option>
+                                </select>
+                              </label>
+                              <label className="tr-field">
+                                <span>Screening result</span>
+                                <select
+                                  value={draft.screening_status}
+                                  onChange={event => updateAssessmentDraft(caseId, 'screening_status', event.target.value)}
+                                >
+                                  <option value="NOT_RUN">Not run</option>
+                                  <option value="CLEAR">Clear (manual test)</option>
+                                  <option value="POTENTIAL_MATCH">Potential match</option>
+                                  <option value="CONFIRMED_MATCH">Confirmed match</option>
+                                  <option value="ERROR">Error</option>
+                                </select>
+                              </label>
+                              <label className="tr-field">
+                                <span>Wallet ownership</span>
+                                <select
+                                  value={draft.ownership_verification_status}
+                                  onChange={event => updateAssessmentDraft(caseId, 'ownership_verification_status', event.target.value)}
+                                >
+                                  <option value="NOT_REQUIRED">Not required</option>
+                                  <option value="PENDING">Pending</option>
+                                  <option value="VERIFIED">Verified (manual test)</option>
+                                  <option value="FAILED">Failed</option>
+                                  <option value="MANUAL_REVIEW">Manual review</option>
+                                </select>
+                              </label>
+                              <label className="tr-field tr-review-note-field">
+                                <span>Review note</span>
+                                <input
+                                  value={draft.review_note}
+                                  onChange={event => updateAssessmentDraft(caseId, 'review_note', event.target.value)}
+                                  placeholder="Record evidence reference or reviewer notes"
+                                  maxLength={1000}
+                                />
+                              </label>
+                            </div>
+                            {item.workflow_status === 'READY_FOR_REVIEW' && (
+                              <p className="tr-approval-hint">
+                                {canApprove(item, draft)
+                                  ? 'Required prototype checks are complete. A reviewer may record an internal approval.'
+                                  : 'Approval is blocked until data is complete, screening is clear, linked wallets are classified, and any self-hosted wallet is verified.'}
+                              </p>
+                            )}
+                            <div className="tr-review-actions">
+                              <button className="tr-button tr-button-secondary" onClick={() => saveAssessment(item)} disabled={saving}>
+                                <Save size={14} /> Save checks
+                              </button>
+                              {['DRAFT', 'INFORMATION_REQUIRED'].includes(item.workflow_status) && (
+                                <button className="tr-button tr-button-primary" onClick={() => transitionCase(item, 'READY_FOR_REVIEW')} disabled={saving}>
+                                  <ClipboardCheck size={14} /> Mark ready for review
+                                </button>
+                              )}
+                              {item.workflow_status === 'READY_FOR_REVIEW' && (
+                                <>
+                                  <button className="tr-button tr-button-primary" onClick={() => transitionCase(item, 'APPROVED')} disabled={saving || !canApprove(item, draft)}>
+                                    <CheckCircle2 size={14} /> Approve prototype case
+                                  </button>
+                                  <button className="tr-button tr-button-danger" onClick={() => transitionCase(item, 'REJECTED')} disabled={saving}>
+                                    <XCircle size={14} /> Reject
+                                  </button>
+                                </>
+                              )}
+                              {!['REJECTED', 'ACKNOWLEDGED', 'CANCELLED', 'FAILED', 'ON_HOLD'].includes(item.workflow_status) && (
+                                <button className="tr-button tr-button-warning" onClick={() => transitionCase(item, 'ON_HOLD')} disabled={saving}>
+                                  <PauseCircle size={14} /> Put on hold
+                                </button>
+                              )}
+                              {item.workflow_status === 'ON_HOLD' && (
+                                <button className="tr-button tr-button-secondary" onClick={() => transitionCase(item, 'DRAFT')} disabled={saving}>
+                                  Return to draft
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   )
                 })}
               </tbody>
