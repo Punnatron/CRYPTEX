@@ -18,6 +18,7 @@ This log records incremental, reviewable development milestones. It distinguishe
 - Staff-only React Travel Rule review queue, draft-case creation, assessment controls and reviewer actions.
 - Route-level and RLS-level access restriction to ADMIN and AML_ANALYST.
 - GitHub Actions workflow for Oxlint, Vite production build and isolated PostgreSQL migration smoke tests.
+- CI fixture simulating Supabase JWT-backed ADMIN/CUSTOMER roles, with integration tests for RLS isolation, automatic events, allowed state transitions and approval prerequisites.
 
 ### Not yet implemented
 - Cryptographic wallet signature verification and real provider screening.
@@ -31,4 +32,4 @@ This log records incremental, reviewable development milestones. It distinguishe
 - The SQL migrations have not yet been executed against the user's Supabase project.
 - Run migrations and the read-only smoke test in a separate development Supabase project before considering deployment.
 - Frontend lint/build verification passed on GitHub Actions before the PostgreSQL test job was added.
-- The full PostgreSQL migration test is queued for the next branch push.
+- PostgreSQL migration, RLS and state-transition tests are queued for the next branch push.
