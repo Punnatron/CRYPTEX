@@ -457,13 +457,12 @@ FROM authenticated;
 
 -- Post-migration verification summary.
 SELECT
-  table_name,
-  row_security
-FROM information_schema.tables t
-JOIN pg_class c ON c.relname = t.table_name
-JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = t.table_schema
-WHERE t.table_schema = 'public'
-  AND t.table_name IN (
+  c.relname AS table_name,
+  c.relrowsecurity AS row_security
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'public'
+  AND c.relname IN (
     'travel_rule_policy_profiles',
     'travel_rule_transfers',
     'wallet_ownership_verifications',
