@@ -61,6 +61,14 @@ Two seed profiles are intentionally different:
 
 The ICO Portal draft threshold must not be reused as a general CEX rule. A consultation draft is not an effective legal requirement. Regulatory settings must be reviewed against the final official text and effective date.
 
+## Workflow lifecycle and approval controls
+
+The follow-up migrations enforce an explicit state-transition allow-list and create database-generated history for case creation, status changes, assessment updates and linked wallet-proof changes. Authenticated users can read the event history but cannot directly insert, update or delete event rows.
+
+The database also blocks an APPROVED transition unless data completeness is marked COMPLETE, screening is CLEAR, linked wallet records are classified, and any SELF_HOSTED wallet has a VERIFIED ownership-check status. These are prototype review gates. A CLEAR value can currently be recorded by an authorized reviewer as a manual test result; it is not a live sanctions/KYT provider response.
+
+The React staff page at `/travel-rule` supports draft-case creation from existing deposit/withdrawal records, assessment checks, and review-state changes. Access is limited at the route and database-policy layers to ADMIN and AML_ANALYST.
+
 ## Security model in this milestone
 
 - RLS is enabled on every new table.
@@ -73,7 +81,7 @@ The ICO Portal draft threshold must not be reused as a general CEX rule. A consu
 - A signature challenge proves control of a signing key under the supported wallet/signature scheme; it does not prove legal identity or beneficial ownership by itself.
 - Never ask a customer to disclose a seed phrase or private key.
 
-The initial migration is a foundation. Before production-like use, add database-side state-transition validation, automatic event capture, server-side encryption/decryption, retention controls, operational monitoring, and independent security review.
+The migrations are a foundation. Before production-like use, add server-side encryption/decryption, retention controls, operational monitoring, real provider integrations, and independent security review.
 
 ## Non-goals
 
@@ -88,8 +96,8 @@ This milestone does not:
 
 ## Next implementation milestones
 
-1. Add automated lifecycle/event handling and state transition safeguards.
-2. Add a staff-only Travel Rule review queue in React.
-3. Add a controlled case-creation flow using an existing transaction.
-4. Add a server-side wallet challenge and signature-verification sandbox.
-5. Add synthetic scenario tests and measurable AML/Travel Rule evaluation.
+1. Add a server-side wallet challenge and signature-verification sandbox.
+2. Add policy-driven required-field validation and test fixtures.
+3. Add synthetic screening-provider fixtures with measurable false-positive evaluation.
+4. Add a protocol adapter design for Travel Rule message exchange.
+5. Add retention and key-management controls for encrypted identity payloads.
