@@ -36,13 +36,15 @@ Run the read-only smoke test after all three migrations:
 | TR-016 | Store a plaintext identity payload in the ciphertext field | Application-level test must fail; database cannot identify arbitrary plaintext reliably |
 | TR-017 | Verify wallet proof storage | Only a nonce hash, digest, key version and encrypted proof are stored; no seed phrase/private key exists in the data model |
 | TR-018 | Inspect Travel Rule events | Authenticated client can read events but cannot directly insert, update or delete them; database triggers generate the event records |
-| TR-019 | Update a case through an allowed transition | Database accepts only allow-listed state transitions |
-| TR-020 | Attempt to skip from DRAFT to APPROVED | Database rejects the transition |
-| TR-021 | Attempt approval with incomplete data | Database rejects approval unless data completeness is COMPLETE |
-| TR-022 | Attempt approval when screening is not CLEAR | Database rejects approval |
-| TR-023 | Attempt approval with a linked UNKNOWN wallet | Database rejects approval until the wallet is classified |
-| TR-024 | Attempt approval with SELF_HOSTED wallet but unverified ownership | Database rejects approval |
-| TR-025 | Approve a case with required prototype checks satisfied | Database records reviewer identity, approval timestamp and a status event |
+| TR-019 | Update or delete a wallet proof attempt as authenticated staff | Table privileges deny direct UPDATE/DELETE; a new attempt must be appended |
+| TR-020 | Change VASP or party metadata on an existing case | The generated CASE_UPDATED event identifies the changed field names without copying sensitive values into event metadata |
+| TR-021 | Update a case through an allowed transition | Database accepts only allow-listed state transitions |
+| TR-022 | Attempt to skip from DRAFT to APPROVED | Database rejects the transition |
+| TR-023 | Attempt approval with incomplete data | Database rejects approval unless data completeness is COMPLETE |
+| TR-024 | Attempt approval when screening is not CLEAR | Database rejects approval |
+| TR-025 | Attempt approval with a linked UNKNOWN wallet | Database rejects approval until the wallet is classified |
+| TR-026 | Attempt approval with SELF_HOSTED wallet but unverified ownership | Database rejects approval |
+| TR-027 | Approve a case with required prototype checks satisfied | Database records reviewer identity, approval timestamp and a status event |
 
 ## Evaluation metrics for later workflow implementation
 
