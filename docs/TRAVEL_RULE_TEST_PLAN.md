@@ -4,11 +4,13 @@
 
 Use a dedicated development Supabase project populated with the CRYPTEX demo schema. Do not run migrations against the deployed demonstration database until a backup and a separate migration test have passed.
 
-Apply the original CRYPTEX schema and its required KYC/RLS migrations first. Then apply:
+Apply the original CRYPTEX schema and its required KYC/RLS migrations first. Then apply these migrations in order:
 
-`supabase/migrations/20261225000100_travel_rule_foundation.sql`
+1. `supabase/migrations/20261225000100_travel_rule_foundation.sql`
+2. `supabase/migrations/20261225000200_travel_rule_workflow_integrity.sql`
+3. `supabase/migrations/20261225000300_travel_rule_approval_gate.sql`
 
-Run the read-only smoke test:
+Run the read-only smoke test after all three migrations:
 
 `supabase/tests/travel_rule_foundation_smoke.sql`
 
@@ -33,7 +35,14 @@ Run the read-only smoke test:
 | TR-015 | Insert malformed SHA-256 text | Database CHECK constraint rejects the row |
 | TR-016 | Store a plaintext identity payload in the ciphertext field | Application-level test must fail; database cannot identify arbitrary plaintext reliably |
 | TR-017 | Verify wallet proof storage | Only a nonce hash, digest, key version and encrypted proof are stored; no seed phrase/private key exists in the data model |
-| TR-018 | Inspect Travel Rule events | Authenticated client can read/append own-actor events but cannot update/delete existing events in this initial migration |
+| TR-018 | Inspect Travel Rule events | Authenticated client can read events but cannot directly insert, update or delete them; database triggers generate the event records |
+| TR-019 | Update a case through an allowed transition | Database accepts only allow-listed state transitions |
+| TR-020 | Attempt to skip from DRAFT to APPROVED | Database rejects the transition |
+| TR-021 | Attempt approval with incomplete data | Database rejects approval unless data completeness is COMPLETE |
+| TR-022 | Attempt approval when screening is not CLEAR | Database rejects approval |
+| TR-023 | Attempt approval with a linked UNKNOWN wallet | Database rejects approval until the wallet is classified |
+| TR-024 | Attempt approval with SELF_HOSTED wallet but unverified ownership | Database rejects approval |
+| TR-025 | Approve a case with required prototype checks satisfied | Database records reviewer identity, approval timestamp and a status event |
 
 ## Evaluation metrics for later workflow implementation
 
@@ -51,6 +60,6 @@ These are prototype evaluation metrics, not regulatory certification criteria.
 - Policy-driven field validation is not implemented yet.
 - Screening provider integration is not implemented.
 - Wallet signatures are not cryptographically verified yet.
-- State-transition rules and automatic event capture must be added in a follow-up migration.
+- Wallet signature verification is still a future milestone; the VERIFIED status is currently a controlled manual test input, not cryptographic proof.
 - Real Travel Rule message transport is not implemented.
 - Retention and deletion workflows require a documented legal basis and review.
